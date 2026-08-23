@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<!-- maximum-scale=1 + user-scalable=no stop the page auto-zooming when an input is focused or double-tapped -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>중단원 마무리 · 함수의 연속</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --ink:#20242b;
+  --muted:#6b7280;
+  --line:#e4e2da;
+  --paper:#fffdf8;
+  --accent:#3457d1;
+  --accent-soft:#eef1fc;
+  --good:#1f8a55;
+  --good-soft:#e8f7ee;
+  --bad:#c8492c;
+  --bad-soft:#fbeae6;
+  --gold:#b8860b;
+  --radius:14px;
+}
+*{box-sizing:border-box;}
+html,body{
+  margin:0; padding:0;
+  background:#f4f2ec;
+  color:var(--ink);
+  font-family:'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* prevent the whole page from being pulled into a pinch/scroll gesture from a stray touch */
+  overscroll-behavior:none;
+}
+/* Disable the long-press "select / copy" callout everywhere except real text areas the user should be able to select */
+body{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.statement, .solution-box, .mini-table{
+  -webkit-user-select:text;
+  user-select:text;
+}
+
+.app{ display:flex; min-height:100vh; }
+
+/* ---------- Sidebar / TOC ---------- */
+.sidebar{
+  width:210px; flex:0 0 210px;
+  background:#1c2029; color:#dfe2ea;
+  padding:18px 12px; position:sticky; top:0; height:100vh; overflow-y:auto;
+}
+.sidebar h1{ font-size:15px; margin:2px 6px 4px; color:#fff; font-weight:700; }
+.sidebar .sub{ font-size:11.5px; color:#9aa0b0; margin:0 6px 14px; }
+.progress-wrap{ margin:0 6px 16px; }
+.progress-bar{ height:7px; background:#313744; border-radius:6px; overflow:hidden; }
+.progress-fill{ height:100%; background:linear-gradient(90deg,#5b7cfa,#8aa0ff); transition:width .3s; }
+.progress-txt{ font-size:11px; color:#9aa0b0; margin-top:5px; }
+.toc-btn{
+  display:flex; align-items:center; gap:8px;
+  width:100%; text-align:left; padding:8px 9px; margin-bottom:3px;
+  background:transparent; border:none; border-radius:9px; color:#c4c9d6;
+  font-size:13px; cursor:pointer;
+}
+.toc-btn:hover{ background:#262b36; }
+.toc-btn.active{ background:var(--accent); color:#fff; font-weight:700; }
+.toc-num{
+  width:22px; height:22px; border-radius:50%; background:#31374d; color:#c4c9d6;
+  display:flex; align-items:center; justify-content:center; font-size:11.5px; flex:0 0 22px;
+}
+.toc-btn.active .toc-num{ background:rgba(255,255,255,.25); color:#fff; }
+.toc-btn.done .toc-num{ background:var(--good); color:#fff; }
+.toc-btn .toc-title{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+
+/* ---------- Main ---------- */
+.main{ flex:1; min-width:0; padding:22px 20px 80px; max-width:820px; margin:0 auto; }
+.topbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+.topbar .head-title{ font-size:13px; color:var(--muted); }
+.reset-btn{
+  font-size:12px; color:var(--muted); background:#fff; border:1px solid var(--line);
+  padding:6px 10px; border-radius:8px; cursor:pointer;
+}
+
+.card{
+  background:var(--paper); border:1px solid var(--line); border-radius:var(--radius);
+  padding:22px 22px 24px; box-shadow:0 1px 2px rgba(0,0,0,.03);
+}
+.p-head{ display:flex; align-items:baseline; gap:10px; margin-bottom:4px; }
+.p-num{
+  font-size:22px; font-weight:800; color:var(--accent); font-family:'Oswald',sans-serif;
+}
+.p-title{ font-size:13.5px; color:var(--muted); }
+.statement{ font-size:16px; line-height:1.9; margin:14px 0 16px; }
+.mini-table{ border-collapse:collapse; margin:10px 0; font-size:14px; }
+.mini-table th, .mini-table td{ border:1px solid var(--line); padding:6px 12px; text-align:center; }
+.mini-table th{ background:#f6f4ee; color:var(--muted); font-weight:600; }
+
+.graph-box{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; margin:0 0 16px; display:flex; justify-content:center; }
+.graph-box svg{ max-width:100%; height:auto; }
+
+/* ---------- Condition chips / hints ---------- */
+.cond-wrap{ margin:14px 0 18px; }
+.cond-label{ font-size:12px; color:var(--muted); margin-bottom:7px; font-weight:600; }
+.chip-row{ display:flex; flex-wrap:wrap; gap:8px; }
+.chip{
+  font-size:12.5px; padding:7px 12px; border-radius:20px; cursor:pointer;
+  background:var(--accent-soft); color:var(--accent); border:1px solid #d7ddf5;
+  transition:background .15s;
+}
+.chip:hover{ background:#e0e5fb; }
+.chip.open{ background:var(--accent); color:#fff; }
+.hint-panel{
+  margin-top:10px; padding:14px 16px; background:#fbf9f2; border:1px dashed #d8cfa9;
+  border-radius:12px; display:none;
+}
+.hint-panel.show{ display:flex; gap:12px; align-items:flex-start; }
+.hint-icon{
+  font-size:22px; line-height:1; flex:0 0 auto; margin-top:1px;
+}
+.hint-body{ flex:1; min-width:0; }
+.hint-core{
+  font-size:16.5px; font-weight:800; color:var(--gold); line-height:1.4; margin-bottom:6px;
+}
+.hint-formula{
+  font-size:17px; background:#fff; border:1px solid #ecdfb8; border-radius:9px;
+  padding:9px 14px; margin:6px 0; display:inline-block; color:var(--ink);
+}
+.hint-detail{ font-size:13px; color:#8a8163; line-height:1.6; margin-top:2px; }
+
+/* ---------- Drawing pad ---------- */
+.pad-wrap{ margin:16px 0 18px; }
+.pad-label{ font-size:12px; color:var(--muted); margin-bottom:7px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+.pad-tools{ display:flex; gap:6px; }
+.pad-tools button{
+  font-size:11.5px; padding:4px 9px; border-radius:7px; border:1px solid var(--line);
+  background:#fff; color:var(--muted); cursor:pointer;
+}
+.pad-tools button.active{ background:var(--ink); color:#fff; border-color:var(--ink); }
+canvas.pad{
+  width:100%; max-width:100%; height:220px; display:block;
+  background:#fff; border:1.5px solid #d8d4c8; border-radius:10px;
+  cursor:crosshair;
+  /* THE KEY FIX: tell the browser this element owns all touch gestures itself,
+     so a finger drag draws instead of scrolling/zooming the page, and never
+     turns into a text/box selection drag. */
+  touch-action:none;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+
+/* ---------- Answer area ---------- */
+.answer-wrap{ margin:18px 0 6px; padding-top:16px; border-top:1px solid var(--line); }
+.answer-label{ font-size:13px; font-weight:700; margin-bottom:9px; }
+.part-row{ display:flex; align-items:center; gap:10px; margin-bottom:9px; flex-wrap:wrap; }
+.part-tag{ font-size:13px; color:var(--muted); min-width:18px; }
+.opt-btn{
+  font-size:13.5px; padding:7px 14px; border-radius:9px; border:1.5px solid var(--line);
+  background:#fff; cursor:pointer; color:var(--ink);
+}
+.opt-btn.selected{ border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
+.opt-btn.correct{ border-color:var(--good); background:var(--good-soft); color:var(--good); font-weight:700; }
+.opt-btn.wrong{ border-color:var(--bad); background:var(--bad-soft); color:var(--bad); }
+
+.num-input-row{ display:flex; gap:8px; align-items:center; }
+input.ans-input{
+  font-size:16px; /* >=16px keeps iOS Safari from auto-zooming on focus */
+  padding:9px 12px; border:1.5px solid var(--line); border-radius:9px; width:150px;
+  -webkit-user-select:text; user-select:text;
+}
+input.ans-input:focus{ outline:none; border-color:var(--accent); }
+.check-btn{
+  font-size:14px; font-weight:700; padding:9px 18px; border-radius:9px; border:none;
+  background:var(--accent); color:#fff; cursor:pointer;
+}
+.check-btn:disabled{ opacity:.5; cursor:default; }
+
+.feedback{ margin-top:10px; font-size:14px; font-weight:600; min-height:20px; }
+.feedback.ok{ color:var(--good); }
+.feedback.bad{ color:var(--bad); }
+
+.reveal-btn{
+  font-size:13px; color:var(--accent); background:none; border:1px solid var(--accent);
+  padding:7px 14px; border-radius:9px; cursor:pointer;
+}
+.reveal-box{ margin-top:12px; font-size:15px; line-height:1.85; padding:12px 14px; background:var(--accent-soft); border-radius:10px; display:none; }
+.reveal-box.show{ display:block; }
+
+.sol-toggle{
+  margin-top:16px; font-size:13px; color:var(--muted); background:#fff; border:1px solid var(--line);
+  padding:8px 14px; border-radius:9px; cursor:pointer;
+}
+.solution-box{
+  margin-top:12px; padding:16px 18px; background:#f6f4ee; border-radius:12px; display:none;
+  font-size:15px; line-height:1.9;
+}
+.solution-box.show{ display:block; }
+.solution-box ol{ padding-left:20px; margin:0; }
+.solution-box li{ margin-bottom:10px; }
+
+.nav-row{ display:flex; justify-content:space-between; margin-top:22px; }
+.nav-btn{
+  font-size:13.5px; padding:9px 16px; border-radius:9px; border:1px solid var(--line);
+  background:#fff; cursor:pointer; color:var(--ink);
+}
+.nav-btn:disabled{ opacity:.35; cursor:default; }
+.nav-btn.primary{ background:var(--ink); color:#fff; border-color:var(--ink); }
+
+.badge-done{
+  display:inline-block; font-size:11.5px; font-weight:700; color:var(--good);
+  background:var(--good-soft); padding:4px 10px; border-radius:20px; margin-left:8px;
+}
+
+/* mobile: collapse sidebar into a top strip */
+@media (max-width:760px){
+  .app{ flex-direction:column; }
+  .sidebar{ width:100%; flex:none; height:auto; position:relative; overflow-x:auto;
+    display:flex; align-items:center; padding:12px 10px; gap:8px; }
+  .sidebar h1,.sidebar .sub,.progress-wrap{ display:none; }
+  .toc-btn{ flex:0 0 auto; width:auto; margin:0; white-space:nowrap; }
+  .main{ padding:16px 12px 60px; }
+  .card{ padding:16px 16px 20px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="main">
+    <div class="topbar">
+      <div class="head-title">09. 중단원 마무리 · 함수의 연속</div>
+      <button class="reset-btn" id="resetBtn">전체 초기화</button>
+    </div>
+    <div class="progress-wrap" style="margin-bottom:14px;">
+      <div class="progress-bar"><div class="progress-fill" id="topProgressFill"></div></div>
+      <div class="progress-txt" id="topProgressTxt"></div>
+    </div>
+    <div class="card" id="card"></div>
+  </main>
+</div>
+
+<script id="problems-data" type="application/json">[
+ {
+  "num": 6,
+  "title": "그래프에서 극한값·불연속 개수",
+  "statement": "함수 $y=f(x)$의 그래프가 다음 그림과 같을 때, 열린구간 $(-2,2)$에서\n극한값이 존재하지 않는 $x$의 개수를 $m$, 불연속인 $x$의 개수를 $n$이라 하자.\n$m+n$의 값을 구하시오.",
+  "hasGraph": "p6",
+  "conditions": [
+   {
+    "label": "열린구간 (-2,2)",
+    "hint": {
+     "icon": "🚫",
+     "core": "끝점은 제외! 안쪽만 확인",
+     "detail": "확인할 지점은 오직 x=-1, 0, 1 세 곳뿐"
+    }
+   },
+   {
+    "label": "극한값이 존재하지 않는다",
+    "hint": {
+     "icon": "🎯",
+     "core": "좌극한과 우극한이 다르면 → 극한 없음",
+     "formula": "\\lim_{x\\to a^-}f(x) \\;\\neq\\; \\lim_{x\\to a^+}f(x)"
+    }
+   },
+   {
+    "label": "불연속",
+    "hint": {
+     "icon": "📐",
+     "core": "불연속은 범위가 더 넓다",
+     "detail": "① 극한이 아예 없거나  ② 극한값이 함숫값과 다르면  → 둘 다 불연속!"
+    }
+   },
+   {
+    "label": "각 점 확인하기",
+    "hint": {
+     "icon": "🔍",
+     "core": "x = -1, 0, 1 을 하나씩 체크",
+     "detail": "-1: 좌우극한 비교 · 0: 좌우극한 비교 · 1: 매끄럽게 이어지는지 확인"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 4,
+  "unit": "",
+  "solutionSteps": [
+   "$x=-1$: 왼쪽 직선과 오른쪽 직선이 모두 높이 $1$인 점(뚫린 점)으로 모이므로 좌극한 $=$ 우극한 $=1$, 즉 극한값은 존재합니다. 그런데 실제 함숫값은 $f(-1)=2$ (검은 점)로 따로 정의되어 있어 극한값 $1\\\\neq f(-1)=2$. 극한값은 있지만 불연속인 점입니다.",
+   "$x=0$: 왼쪽에서 다가가면($x\\to0^-$) 값이 $2$에 가까워지고, 오른쪽에서 다가가면($x\\to0^+$) 값이 $0$에 가까워집니다. 좌극한 $2\\neq$ 우극한 $0$이므로 극한값이 존재하지 않습니다. 당연히 불연속이기도 합니다.",
+   "$x=1$: 포물선 모양의 곡선이 양쪽에서 모두 높이 $3$인 뚫린 점으로 매끄럽게 모이므로 극한값 $=3$이 존재합니다. 하지만 실제 함숫값은 $f(1)=1$ (검은 점)이라서 극한값 $3\\\\neq f(1)=1$. 역시 극한값은 있지만 불연속입니다.",
+   "극한값이 존재하지 않는 점: $x=0$ 하나 → $m=1$. 불연속인 점: $x=-1,\\,0,\\,1$ 세 개 → $n=3$. 따라서 $m+n=1+3=4$."
+  ]
+ },
+ {
+  "num": 7,
+  "title": "x=2에서 연속/불연속 조사",
+  "statement": "다음 함수가 $x=2$에서 연속인지 불연속인지 조사하시오.<br>\n⑴ $f(x)=\\begin{cases}\\dfrac{x^2-3x+2}{x-2} & (x\\neq2)\\\\[4pt] 1 & (x=2)\\end{cases}$<br><br>\n⑵ $f(x)=\\begin{cases}\\dfrac{x(x-2)}{|x-2|} & (x\\neq2)\\\\[4pt] 0 & (x=2)\\end{cases}$",
+  "conditions": [
+   {
+    "label": "인수분해가 핵심",
+    "hint": {
+     "icon": "🎯",
+     "core": "분자를 인수분해해서 약분!",
+     "formula": "x^2-3x+2=(x-1)(x-2)"
+    }
+   },
+   {
+    "label": "절댓값은 부호에 따라 쪼개기",
+    "hint": {
+     "icon": "⚠️",
+     "core": "|x-2|를 x>2, x<2로 나누기",
+     "formula": "|x-2|=\\begin{cases}x-2 & (x>2)\\\\ 2-x & (x<2)\\end{cases}"
+    }
+   },
+   {
+    "label": "연속의 정의",
+    "hint": {
+     "icon": "📐",
+     "core": "3가지 조건을 모두 확인!",
+     "detail": "① f(a)가 존재  ② 극한이 존재  ③ 극한값 = f(a)"
+    }
+   }
+  ],
+  "answerType": "choice_multi_part",
+  "parts": [
+   {
+    "label": "⑴",
+    "options": [
+     "연속",
+     "불연속"
+    ],
+    "answer": "연속"
+   },
+   {
+    "label": "⑵",
+    "options": [
+     "연속",
+     "불연속"
+    ],
+    "answer": "불연속"
+   }
+  ],
+  "solutionSteps": [
+   "⑴ $x\\neq2$일 때 $\\dfrac{x^2-3x+2}{x-2}=\\dfrac{(x-1)(x-2)}{x-2}=x-1$. 따라서 $\\lim_{x\\to2}f(x)=\\lim_{x\\to2}(x-1)=1$. 이 값은 $f(2)=1$과 같으므로 $x=2$에서 **연속**입니다.",
+   "⑵ $x>2$이면 $|x-2|=x-2$이므로 $f(x)=\\dfrac{x(x-2)}{x-2}=x \\;\\Rightarrow\\; \\lim_{x\\to2^+}f(x)=2$. $x<2$이면 $|x-2|=2-x$이므로 $f(x)=\\dfrac{x(x-2)}{2-x}=-x \\;\\Rightarrow\\; \\lim_{x\\to2^-}f(x)=-2$. 좌극한 $-2\\neq$ 우극한 $2$이므로 극한값이 존재하지 않아 $x=2$에서 **불연속**입니다."
+  ]
+ },
+ {
+  "num": 8,
+  "title": "연속이 되도록 하는 상수 a, b",
+  "statement": "함수 $f(x)=\\begin{cases}\\dfrac{x^2+x+a}{x-1} & (x\\neq1)\\\\[4pt] b & (x=1)\\end{cases}$\n가 $x=1$에서 연속일 때, 상수 $a$와 $b$에 대하여 $a^2+b^2$의 값을 구하는 풀이 과정과 답을 쓰시오.",
+  "conditions": [
+   {
+    "label": "분모가 0이 되는 점",
+    "hint": {
+     "icon": "🎯",
+     "core": "분자도 반드시 0이 되어야!",
+     "formula": "1+1+a=0"
+    }
+   },
+   {
+    "label": "약분 후 극한 계산",
+    "hint": {
+     "icon": "🔍",
+     "core": "약분한 식에 x=1 대입 → b",
+     "detail": "인수분해로 (x-1)을 약분하면 남는 식이 실제 f(x)의 정체예요"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 13,
+  "solutionSteps": [
+   "연속이려면 $\\lim_{x\\to1}\\dfrac{x^2+x+a}{x-1}$이 존재해야 하므로 분자에 $x=1$을 대입한 값이 $0$이어야 합니다: $1+1+a=0 \\Rightarrow a=-2$.",
+   "$a=-2$를 대입하면 $f(x)=\\dfrac{x^2+x-2}{x-1}=\\dfrac{(x+2)(x-1)}{x-1}=x+2\\ (x\\neq1)$.",
+   "$\\lim_{x\\to1}(x+2)=3$이고 이 값이 $f(1)=b$와 같아야 하므로 $b=3$.",
+   "따라서 $a^2+b^2=(-2)^2+3^2=4+9=13$."
+  ]
+ },
+ {
+  "num": 9,
+  "title": "모든 실수에서 연속이 되는 정수 a의 개수",
+  "statement": "함수 $f(x)=\\dfrac{x+2}{x^2+ax+5}$가 모든 실수 $x$에서 연속이 되도록 하는\n정수 $a$의 개수를 구하시오.",
+  "conditions": [
+   {
+    "label": "분수함수의 연속 조건",
+    "hint": {
+     "icon": "⚠️",
+     "core": "분모가 절대 0이 되면 안 됨",
+     "detail": "모든 실수에서 연속 ⟺ 분모 = 0인 실근이 하나도 없어야 함"
+    }
+   },
+   {
+    "label": "이차방정식이 실근을 갖지 않을 조건",
+    "hint": {
+     "icon": "🎯",
+     "core": "판별식 D < 0",
+     "formula": "D=a^2-4\\times5<0"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 9,
+  "solutionSteps": [
+   "분수함수 $f(x)$가 모든 실수에서 연속이려면 분모 $x^2+ax+5$가 어떤 실수 $x$에 대해서도 $0$이 되지 않아야 합니다. 즉 이차방정식 $x^2+ax+5=0$이 실근을 가지지 않아야 합니다.",
+   "판별식 $D=a^2-4\\times5=a^2-20<0 \\;\\Rightarrow\\; a^2<20 \\;\\Rightarrow\\; -2\\sqrt5<a<2\\sqrt5$.",
+   "$2\\sqrt5\\approx4.47$이므로 이를 만족하는 정수 $a$는 $-4,-3,-2,-1,0,1,2,3,4$의 **9개**입니다."
+  ]
+ },
+ {
+  "num": 10,
+  "title": "함수가 연속인 구간",
+  "statement": "두 함수 $f(x)=x-3$, $g(x)=x^2-5x+6$에 대하여 다음 함수가 연속인 구간을 구하시오.<br>\n⑴ $\\dfrac{f(x)}{g(x)}$<br><br>\n⑵ $\\dfrac{1}{\\sqrt{f(x)+g(x)}}$",
+  "conditions": [
+   {
+    "label": "g(x) 인수분해",
+    "hint": {
+     "icon": "🎯",
+     "core": "분모부터 인수분해!",
+     "formula": "g(x)=(x-2)(x-3)"
+    }
+   },
+   {
+    "label": "약분이 되어도 원래 정의되지 않는 점은 제외",
+    "hint": {
+     "icon": "⚠️",
+     "core": "약분 전 정의역이 기준!",
+     "detail": "x=3에서 원래는 0/0 꼴 → 약분돼도 제외 대상"
+    }
+   },
+   {
+    "label": "근호 안은 0보다 커야 함(분모)",
+    "hint": {
+     "icon": "📐",
+     "core": "근호 안 > 0 (분모라 =0도 안 됨)",
+     "formula": "(x-1)(x-3)>0"
+    }
+   }
+  ],
+  "answerType": "reveal",
+  "solutionSteps": [
+   "⑴ $g(x)=(x-2)(x-3)$이므로 $\\dfrac{f(x)}{g(x)}=\\dfrac{x-3}{(x-2)(x-3)}$은 $x=2,\\,x=3$에서 정의되지 않습니다(약분 전 원래 식 기준). 따라서 연속인 구간은 $(-\\infty,2)\\cup(2,3)\\cup(3,\\infty)$.",
+   "⑵ $f(x)+g(x)=(x-3)+(x^2-5x+6)=x^2-4x+3=(x-1)(x-3)$. 분모의 근호 안이 양수여야 하므로 $(x-1)(x-3)>0 \\Rightarrow x<1$ 또는 $x>3$. 따라서 연속인 구간은 $(-\\infty,1)\\cup(3,\\infty)$."
+  ],
+  "revealAnswerText": "⑴ $(-\\infty,2)\\cup(2,3)\\cup(3,\\infty)$ &nbsp;&nbsp; ⑵ $(-\\infty,1)\\cup(3,\\infty)$"
+ },
+ {
+  "num": 11,
+  "title": "x=c에서 연속인 함수 고르기",
+  "statement": "두 함수 $f(x)$와 $g(x)$가 각각 $x=c$에서 연속일 때, $x=c$에서 연속인 함수를\n보기에서 모두 고르시오.<br><br>\nㄱ. $f(x)-2g(x)$ &nbsp;&nbsp;&nbsp; ㄴ. $\\dfrac{1}{f(x)-g(x)}$ &nbsp;&nbsp;&nbsp; ㄷ. $\\dfrac{f(x)}{\\{g(x)\\}^2+1}$",
+  "conditions": [
+   {
+    "label": "사칙연산과 연속성",
+    "hint": {
+     "icon": "📐",
+     "core": "합·차·곱은 항상 연속",
+     "detail": "나눗셈은 분모가 0이 아닐 때만 보장!"
+    }
+   },
+   {
+    "label": "ㄴ의 분모가 0이 될 수 있을까?",
+    "hint": {
+     "icon": "⚠️",
+     "core": "f(c)=g(c) 가능성을 배제 못함",
+     "detail": "그런 보장이 없으므로 반례가 존재 → 항상 연속은 아님"
+    }
+   },
+   {
+    "label": "ㄷ의 분모가 0이 될 수 있을까?",
+    "hint": {
+     "icon": "🎯",
+     "core": "분모가 항상 1 이상!",
+     "formula": "\\{g(x)\\}^2+1 \\geq 1 > 0"
+    }
+   }
+  ],
+  "answerType": "choice_options",
+  "options": [
+   "ㄱ",
+   "ㄴ",
+   "ㄷ"
+  ],
+  "answer": [
+   "ㄱ",
+   "ㄷ"
+  ],
+  "solutionSteps": [
+   "ㄱ. 연속함수끼리의 차와 상수배는 항상 연속입니다. → 연속 (O)",
+   "ㄴ. $\\dfrac{1}{f(x)-g(x)}$는 $f(c)-g(c)=0$이면 정의조차 되지 않습니다. 문제에서 $f(c)\\neq g(c)$라는 보장이 없으므로 항상 연속이라고 할 수 없습니다. → 연속이라고 할 수 없음 (X)",
+   "ㄷ. $\\{g(x)\\}^2+1\\geq1>0$이므로 분모가 절대 $0$이 되지 않습니다. 연속함수의 나눗셈이고 분모가 항상 양수이므로 $x=c$에서 연속입니다. → 연속 (O)",
+   "따라서 정답은 **ㄱ, ㄷ**."
+  ]
+ },
+ {
+  "num": 12,
+  "title": "곱으로 연속이 되게 하는 k",
+  "statement": "두 함수 $f(x)=\\begin{cases}2x-3 & (x<1)\\\\ x^2-2x+k & (x\\geq1)\\end{cases}$, $\\;g(x)=x^2+x$\n에 대하여 함수 $f(x)g(x)$가 모든 실수 $x$에서 연속일 때, 상수 $k$의 값을 구하는 풀이 과정과 답을 쓰시오.",
+  "conditions": [
+   {
+    "label": "의심 지점은 x=1 뿐",
+    "hint": {
+     "icon": "🔍",
+     "core": "다항식 구간은 항상 연속",
+     "detail": "확인할 곳은 오직 x=1 하나뿐이에요"
+    }
+   },
+   {
+    "label": "g(1)의 값 확인",
+    "hint": {
+     "icon": "🎯",
+     "core": "g(1) 값부터 확인해보기",
+     "formula": "g(1)=1^2+1=2 \\;\\neq\\; 0"
+    }
+   },
+   {
+    "label": "좌극한 = 함숫값",
+    "hint": {
+     "icon": "📐",
+     "core": "f 자체가 x=1에서 연속이어야",
+     "formula": "\\lim_{x\\to1^-}f(x)=f(1)"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 0,
+  "solutionSteps": [
+   "$g(x)=x^2+x$는 다항함수이므로 모든 실수에서 연속이고, $g(1)=2\\neq0$입니다.",
+   "$f(x)$는 $x=1$을 제외한 모든 점에서 다항식이라 연속이므로, $f(x)g(x)$가 연속인지 확인해야 할 유일한 지점은 $x=1$입니다.",
+   "$g(1)\\neq0$이므로 곱이 $x=1$에서 연속이려면 $f(x)$ 자체가 $x=1$에서 연속이어야 합니다: $\\lim_{x\\to1^-}f(x)=f(1)$.",
+   "$\\lim_{x\\to1^-}(2x-3)=-1$, $f(1)=1^2-2(1)+k=k-1$. 두 값이 같아야 하므로 $-1=k-1 \\Rightarrow k=0$."
+  ]
+ },
+ {
+  "num": 13,
+  "title": "최댓값을 갖는 구간 고르기",
+  "statement": "함수 $f(x)=-x^2+2x+5$가 최댓값을 갖는 구간을 보기에서 모두 고르시오.<br><br>\nㄱ. $(-2,1)$ &nbsp;&nbsp;&nbsp; ㄴ. $(-1,3]$ &nbsp;&nbsp;&nbsp; ㄷ. $[0,3]$ &nbsp;&nbsp;&nbsp; ㄹ. $[2,4)$",
+  "conditions": [
+   {
+    "label": "꼭짓점 완전제곱",
+    "hint": {
+     "icon": "🎯",
+     "core": "완전제곱으로 꼭짓점부터 찾기",
+     "formula": "f(x)=-(x-1)^2+6"
+    }
+   },
+   {
+    "label": "최댓값은 꼭짓점 x=1을 포함해야",
+    "hint": {
+     "icon": "⚠️",
+     "core": "구간이 x=1을 품고 있는가?",
+     "detail": "열린 괄호 '(' 이면 그 점은 포함 안 됨!"
+    }
+   },
+   {
+    "label": "꼭짓점이 없다면 가까운 닫힌 끝점 확인",
+    "hint": {
+     "icon": "📐",
+     "core": "한쪽으로만 증가하거나 감소",
+     "detail": "이때는 닫힌 끝점이 최댓값 후보!"
+    }
+   }
+  ],
+  "answerType": "choice_options",
+  "options": [
+   "ㄱ",
+   "ㄴ",
+   "ㄷ",
+   "ㄹ"
+  ],
+  "answer": [
+   "ㄴ",
+   "ㄷ",
+   "ㄹ"
+  ],
+  "solutionSteps": [
+   "$f(x)=-(x-1)^2+6$, 꼭짓점 $(1,6)$에서 최댓값 $6$을 가지는 위로 볼록한 포물선입니다.",
+   "ㄱ. $(-2,1)$은 $x=1$을 포함하지 않는 열린구간입니다. 이 구간에서 $f$는 계속 증가만 하다가 $x=1$에 가까워지며 $6$에 다가가지만 도달하지 못합니다. → 최댓값 **없음**.",
+   "ㄴ. $(-1,3]$은 $x=1$을 내부에 포함하므로 $x=1$에서 최댓값 $6$을 가집니다. → 최댓값 **있음** ($6$).",
+   "ㄷ. $[0,3]$도 $x=1$을 포함하므로 최댓값 $6$을 가집니다. → 최댓값 **있음** ($6$).",
+   "ㄹ. $[2,4)$는 $x=1$을 포함하지 않습니다. 이 구간에서 $x\\geq2$이므로 $f$는 감소함수이고, 닫힌 끝점 $x=2$에서 최댓값 $f(2)=-4+4+5=5$를 가집니다. → 최댓값 **있음** ($5$).",
+   "따라서 정답은 **ㄴ, ㄷ, ㄹ**."
+  ]
+ },
+ {
+  "num": 14,
+  "title": "최대·최소의 차로 a 구하기",
+  "statement": "$a>2$인 실수 $a$에 대하여 닫힌구간 $[2,a]$에서 함수 $f(x)=\\sqrt{x-1}$의\n최댓값을 $M$, 최솟값을 $m$이라 하자. $M-m=2$일 때, $a$의 값을 구하시오.",
+  "conditions": [
+   {
+    "label": "√(x-1)은 증가함수",
+    "hint": {
+     "icon": "📐",
+     "core": "왼쪽 끝 = 최소, 오른쪽 끝 = 최대",
+     "detail": "x가 커질수록 f(x)도 커지는 증가함수라서!"
+    }
+   },
+   {
+    "label": "m 값부터 구하기",
+    "hint": {
+     "icon": "🎯",
+     "core": "m = f(2) 먼저 계산",
+     "formula": "f(2)=\\sqrt{2-1}=1"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 10,
+  "solutionSteps": [
+   "$f(x)=\\sqrt{x-1}$은 증가함수이므로 $[2,a]$에서 최솟값 $m=f(2)=\\sqrt{2-1}=1$, 최댓값 $M=f(a)=\\sqrt{a-1}$.",
+   "$M-m=2$이므로 $\\sqrt{a-1}-1=2 \\Rightarrow \\sqrt{a-1}=3 \\Rightarrow a-1=9 \\Rightarrow a=10$."
+  ]
+ },
+ {
+  "num": 15,
+  "title": "구간에서 실근을 갖도록 하는 정수 k",
+  "statement": "$1<a<b<3$인 실수 $a$와 $b$에 대하여 $f(a)=f(b)$인 다항함수 $f(x)$가\n$f(1)=k+4,\\;\\; f(3)=k-5$\n를 만족시킬 때, 방정식 $f(x)=0$이 열린구간 $(1,3)$에서 적어도 하나의 실근을\n갖도록 하는 정수 $k$의 개수를 구하시오.",
+  "conditions": [
+   {
+    "label": "다항함수 = 연속함수",
+    "hint": {
+     "icon": "📐",
+     "core": "다항함수는 항상 연속",
+     "detail": "모든 구간에서 사잇값 정리 사용 가능!"
+    }
+   },
+   {
+    "label": "사잇값 정리(IVT)",
+    "hint": {
+     "icon": "🎯",
+     "core": "부호가 다르면 근이 존재!",
+     "formula": "f(1)\\times f(3)<0"
+    }
+   },
+   {
+    "label": "열린구간이므로 등호는 제외",
+    "hint": {
+     "icon": "⚠️",
+     "core": "끝점에서 0이 되는 경우는 제외",
+     "detail": "그래서 부등호는 등호 없는 '<' 사용"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 8,
+  "solutionSteps": [
+   "$f(x)$는 다항함수이므로 모든 실수에서 연속입니다. 사잇값 정리에 의해 $f(1)$과 $f(3)$의 부호가 서로 다르면 $(1,3)$ 안에 $f(x)=0$인 점이 적어도 하나 존재합니다.",
+   "조건: $f(1)\\times f(3)<0 \\Rightarrow (k+4)(k-5)<0 \\Rightarrow -4<k<5$.",
+   "이를 만족하는 정수 $k$는 $-3,-2,-1,0,1,2,3,4$로 **8개**입니다."
+  ]
+ },
+ {
+  "num": 16,
+  "title": "기온 그래프에서 17℃가 된 순간의 최솟값",
+  "statement": "다음 표는 어느 지역의 기온을 $4$시간 간격으로 측정하여 기록한 것이다.<br><br>\n<table class=\"mini-table\"><tr><th>시각(시)</th><td>4</td><td>8</td><td>12</td><td>16</td><td>20</td><td>24</td></tr>\n<tr><th>기온(℃)</th><td>14.3</td><td>16.9</td><td>13.8</td><td>20.5</td><td>18.9</td><td>14.3</td></tr></table><br>\n4시부터 24시까지 20시간 동안 이 지역의 기온이 $17$℃인 순간이 $n$번 있었다고 할 때,\n$n$의 최솟값을 구하시오.",
+  "conditions": [
+   {
+    "label": "기온은 시간에 대해 연속",
+    "hint": {
+     "icon": "📐",
+     "core": "온도는 갑자기 순간이동 안 함",
+     "detail": "시간에 대한 연속함수 → 두 시각 사이에도 사잇값 정리 적용 가능"
+    }
+   },
+   {
+    "label": "구간별로 17℃가 '사이'에 있는지 확인",
+    "hint": {
+     "icon": "🎯",
+     "core": "두 값 사이에 17이 끼면 반드시 통과!",
+     "detail": "5개 구간 [4,8][8,12][12,16][16,20][20,24]을 모두 확인"
+    }
+   },
+   {
+    "label": "최솟값을 구하는 것이므로",
+    "hint": {
+     "icon": "🔍",
+     "core": "보장되는 구간만 세면 끝!",
+     "detail": "확실하지 않은 곳까지 지나갔다고 가정할 필요는 없어요"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 2,
+  "solutionSteps": [
+   "5개의 구간 [4,8], [8,12], [12,16], [16,20], [20,24]에서 양 끝 온도값 사이에 $17$이 끼어 있는지 확인합니다.",
+   "[4,8]: 14.3→16.9 (둘 다 17 미만) → 보장 안 됨. [8,12]: 16.9→13.8 (둘 다 17 미만) → 보장 안 됨.",
+   "[12,16]: 13.8→20.5 (17이 그 사이에 있음, $13.8<17<20.5$) → 이 구간에서 적어도 한 번은 17℃를 지남!",
+   "[16,20]: 20.5→18.9 (둘 다 17 초과) → 보장 안 됨. [20,24]: 18.9→14.3 (17이 그 사이에 있음, $14.3<17<18.9$) → 이 구간에서도 적어도 한 번은 지남!",
+   "사잇값 정리로 보장되는 구간은 [12,16], [20,24] 두 곳이므로, $n$의 최솟값은 **2**입니다."
+  ]
+ },
+ {
+  "num": 17,
+  "title": "연속조건과 극한조건으로 f(0) 구하기",
+  "statement": "다항함수 $f(x)$에 대하여\n$$g(x)=\\begin{cases}\\dfrac{f(x)}{x-a} & (x\\neq a)\\\\[4pt] a+1 & (x=a)\\end{cases}$$\n이라 하자. 함수 $g(x)$가 모든 실수 $x$에서 연속이고\n$\\lim\\limits_{x\\to\\infty}\\{g(x)-2x\\}=4$일 때, $f(0)$의 값을 구하시오. (단, $a$는 상수)",
+  "conditions": [
+   {
+    "label": "x=a에서 극한이 존재하려면",
+    "hint": {
+     "icon": "🎯",
+     "core": "분자도 x=a에서 0이 되어야",
+     "formula": "f(x)=(x-a)\\,h(x)"
+    }
+   },
+   {
+    "label": "약분하면 g(x)=h(x)",
+    "hint": {
+     "icon": "📐",
+     "core": "g는 사실 다항함수 h(x) 그 자체",
+     "detail": "연속조건 덕분에 x=a에서도 값이 매끄럽게 이어짐"
+    }
+   },
+   {
+    "label": "무한대 극한 조건 활용",
+    "hint": {
+     "icon": "🔍",
+     "core": "g(x)는 1차식, x의 계수는 2",
+     "formula": "g(x)=2x+c"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 12,
+  "solutionSteps": [
+   "$g$가 $x=a$에서 연속이려면 $\\lim_{x\\to a}\\dfrac{f(x)}{x-a}$가 존재해야 하므로 $f(a)=0$, 즉 $f(x)=(x-a)h(x)$ (h는 다항식).",
+   "이때 $x\\neq a$에서 $g(x)=h(x)$이고, 연속조건으로 $g(a)=\\lim_{x\\to a}h(x)=h(a)$도 성립하며 이는 $a+1$과 같아야 합니다: $h(a)=a+1$. 결국 $g(x)=h(x)$가 모든 실수에서 성립하는 다항함수입니다.",
+   "$\\lim_{x\\to\\infty}\\{g(x)-2x\\}=4$가 유한한 값이 되려면 $g(x)$는 일차식이어야 하고 $x$의 계수는 $2$여야 합니다: $g(x)=h(x)=2x+c$, 그리고 $c=4$. 즉 $h(x)=2x+4$.",
+   "$h(a)=a+1$에 대입: $2a+4=a+1 \\Rightarrow a=-3$.",
+   "$f(x)=(x-a)h(x)=(x+3)(2x+4)$. 따라서 $f(0)=3\\times4=12$."
+  ]
+ },
+ {
+  "num": 18,
+  "title": "항등식과 연속조건으로 f(3) 구하기",
+  "statement": "모든 실수 $x$에서 연속인 함수 $f(x)$가\n$$(x+1)f(x)=x^3+ax+b,\\qquad f(-1)=2$$\n를 만족시킬 때, $f(3)$의 값을 구하는 풀이 과정과 답을 쓰시오. (단, $a$와 $b$는 상수)",
+  "conditions": [
+   {
+    "label": "x=-1에서도 식이 성립",
+    "hint": {
+     "icon": "🎯",
+     "core": "항등식이니 x=-1을 대입!",
+     "formula": "(x+1)f(x)=x^3+ax+b"
+    }
+   },
+   {
+    "label": "우변을 (x+1)로 인수분해",
+    "hint": {
+     "icon": "📐",
+     "core": "조립제법으로 몫을 구해보기",
+     "detail": "x=-1이 근이니 (x+1)이 인수가 됨"
+    }
+   },
+   {
+    "label": "f(-1)=2로 나머지 상수 결정",
+    "hint": {
+     "icon": "🔍",
+     "core": "이차식에 x=-1 대입 = 2",
+     "detail": "연속이니 x=-1에서도 이 식이 그대로 성립해야 함"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 6,
+  "solutionSteps": [
+   "$x=-1$을 대입하면 좌변 $(x+1)f(x)=0$이므로 우변도 $0$: $-1-a+b=0 \\Rightarrow b=a+1$.",
+   "$x^3+ax+(a+1)$을 $(x+1)$로 나누면 $x^3+ax+(a+1)=(x+1)(x^2-x+(a+1))$.",
+   "$f$가 연속이므로 $x\\neq-1$에서 $f(x)=x^2-x+(a+1)$이고, 이 식은 $x=-1$에서도 그대로 성립해야 합니다: $f(-1)=1+1+(a+1)=a+3=2 \\Rightarrow a=-1,\\; b=0$.",
+   "따라서 $f(x)=x^2-x$이고, $f(3)=9-3=6$."
+  ]
+ },
+ {
+  "num": 19,
+  "title": "제곱 형태 함수가 연속이 되는 양수 a",
+  "statement": "함수 $f(x)=\\begin{cases}x+a & (x<0)\\\\ 5 & (x=0)\\\\ x-a & (x>0)\\end{cases}$\n에 대하여 함수 $g(x)=\\{f(x)+3\\}\\{f(x)-3\\}$이 모든 실수 $x$에서 연속이\n되도록 하는 양수 $a$의 값을 구하시오.",
+  "conditions": [
+   {
+    "label": "g(x)를 정리하면 f(x)²-9",
+    "hint": {
+     "icon": "🎯",
+     "core": "합차공식으로 정리!",
+     "formula": "g(x)=f(x)^2-9"
+    }
+   },
+   {
+    "label": "의심 지점은 x=0",
+    "hint": {
+     "icon": "🔍",
+     "core": "그 외 지점은 자동으로 연속",
+     "detail": "f는 x=0을 제외하면 그냥 일차식"
+    }
+   },
+   {
+    "label": "f의 좌극한·우극한을 제곱하면?",
+    "hint": {
+     "icon": "⚡",
+     "core": "제곱하면 부호가 사라진다!",
+     "formula": "a^2=(-a)^2"
+    }
+   },
+   {
+    "label": "g(0) 값과 비교",
+    "hint": {
+     "icon": "📐",
+     "core": "좌우극한 = g(0) 이어야 연속",
+     "formula": "a^2-9 = 5^2-9"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 5,
+  "solutionSteps": [
+   "$g(x)=\\{f(x)+3\\}\\{f(x)-3\\}=f(x)^2-9$.",
+   "$f(x)$는 $x=0$을 제외하면 연속인 일차식이므로, $g$의 연속성은 $x=0$에서만 확인하면 됩니다.",
+   "$\\lim_{x\\to0^-}f(x)=a$, $\\lim_{x\\to0^+}f(x)=-a$이므로 $\\lim_{x\\to0^-}g(x)=a^2-9$, $\\lim_{x\\to0^+}g(x)=(-a)^2-9=a^2-9$. 좌우극한이 항상 같으므로 극한값은 $a^2-9$로 존재합니다.",
+   "연속이려면 이 극한값이 $g(0)=f(0)^2-9=5^2-9=16$과 같아야 합니다: $a^2-9=16 \\Rightarrow a^2=25 \\Rightarrow a=\\pm5$.",
+   "$a$는 양수이므로 $a=5$."
+  ]
+ },
+ {
+  "num": 20,
+  "title": "우함수의 최소 실근 개수",
+  "statement": "모든 실수에서 연속인 함수 $f(x)$에 대하여\n$$f(x)=f(-x),\\qquad f(1)f(2)<0,\\qquad f(3)f(4)<0$$\n이 성립할 때, 방정식 $f(x)=0$이 적어도 몇 개의 실근을 갖는지 구하시오.",
+  "conditions": [
+   {
+    "label": "f(x)=f(-x)의 의미",
+    "hint": {
+     "icon": "📐",
+     "core": "그래프가 y축 대칭 (우함수)",
+     "formula": "f(1)=f(-1),\\; f(2)=f(-2)"
+    }
+   },
+   {
+    "label": "부호가 다르면 사잇값 정리",
+    "hint": {
+     "icon": "🎯",
+     "core": "부호가 다르면 근이 존재!",
+     "formula": "f(1)f(2)<0 \\Rightarrow (1,2)\\text{에 근}"
+    }
+   },
+   {
+    "label": "대칭이므로 반대쪽에도 근이!",
+    "hint": {
+     "icon": "⚡",
+     "core": "대칭점에도 똑같이 근이 생김",
+     "formula": "(1,2)\\text{에 근} \\Rightarrow (-2,-1)\\text{에도 근}"
+    }
+   }
+  ],
+  "answerType": "numeric",
+  "answer": 4,
+  "solutionSteps": [
+   "$f(1)f(2)<0$이고 $f$는 연속이므로 사잇값 정리에 의해 열린구간 $(1,2)$에서 $f(x)=0$인 실근이 적어도 하나 존재합니다.",
+   "$f(x)=f(-x)$ (우함수)이므로 $f(-1)=f(1)$, $f(-2)=f(2)$가 성립하고, 따라서 $f(-1)f(-2)=f(1)f(2)<0$. 같은 논리로 $(-2,-1)$에서도 실근이 적어도 하나 존재합니다.",
+   "같은 방식으로 $f(3)f(4)<0$에서 $(3,4)$에 실근이 적어도 하나, 대칭성에 의해 $(-4,-3)$에도 실근이 적어도 하나 존재합니다.",
+   "네 구간 $(1,2),\\,(-2,-1),\\,(3,4),\\,(-4,-3)$은 서로 겹치지 않으므로, 방정식 $f(x)=0$은 적어도 **4개**의 서로 다른 실근을 갖습니다."
+  ]
+ }
+]</script>
+<script>
+const PROBLEMS = JSON.parse(document.getElementById('problems-data').textContent);
+
+const STORAGE_KEY = 'continuity_worksheet_v1';
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {};
+}
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+let state = loadState();
+state.current = state.current ?? 0;
+state.answers = state.answers ?? {};      // per problem num -> answer data
+state.done = state.done ?? {};            // per problem num -> bool
+state.hintsOpen = state.hintsOpen ?? {};  // per problem num -> {condIdx: bool}
+state.solutionOpen = state.solutionOpen ?? {};
+state.drawings = state.drawings ?? {};    // per problem num -> dataURL
+
+const sidebar = document.getElementById('sidebar');
+const card = document.getElementById('card');
+
+function renderKatex(root){
+  if(window.renderMathInElement){
+    renderMathInElement(root, {
+      delimiters:[
+        {left:"$$", right:"$$", display:true},
+        {left:"$", right:"$", display:false}
+      ],
+      throwOnError:false
+    });
+  }
+}
+
+function renderSidebar(){
+  const doneCount = Object.values(state.done).filter(Boolean).length;
+  sidebar.innerHTML = `
+    <h1>함수의 연속</h1>
+    <div class="sub">중단원 마무리 06~20</div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" style="width:${Math.round(doneCount/PROBLEMS.length*100)}%"></div></div>
+      <div class="progress-txt">${doneCount} / ${PROBLEMS.length} 완료</div>
+    </div>
+  ` + PROBLEMS.map((p,i)=>`
+    <button class="toc-btn ${i===state.current?'active':''} ${state.done[p.num]?'done':''}" data-idx="${i}">
+      <span class="toc-num">${state.done[p.num] ? '✓' : p.num}</span>
+      <span class="toc-title">${p.title}</span>
+    </button>
+  `).join('');
+
+  sidebar.querySelectorAll('.toc-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      state.current = parseInt(btn.dataset.idx);
+      saveState(); renderAll();
+    });
+  });
+
+  const doneCount2 = Object.values(state.done).filter(Boolean).length;
+  document.getElementById('topProgressFill').style.width = Math.round(doneCount2/PROBLEMS.length*100)+'%';
+  document.getElementById('topProgressTxt').textContent = `${doneCount2} / ${PROBLEMS.length} 문제 완료`;
+}
+
+function graphSVG(id){
+  if(id !== 'p6') return '';
+  // Recreation of the y=f(x) graph for problem 6.
+  // Consistent scale: origin (x=0,y=0) at pixel (100,190); 50px per x-unit, 40px per y-unit.
+  return `<div class="graph-box"><svg viewBox="-30 0 300 250" width="330" height="275">
+    <line x1="-25" y1="190" x2="255" y2="190" stroke="#888" stroke-width="1.2"/>
+    <line x1="100" y1="235" x2="100" y2="20" stroke="#888" stroke-width="1.2"/>
+    <text x="248" y="205" font-size="11" fill="#666">x</text>
+    <text x="106" y="28" font-size="11" fill="#666">y</text>
+    <!-- gridlines -->
+    ${[1,2,3].map(v=>`<line x1="100" y1="${190-v*40}" x2="255" y2="${190-v*40}" stroke="#e2e2e2" stroke-dasharray="2 3"/><text x="84" y="${194-v*40}" font-size="11" fill="#888">${v}</text>`).join('')}
+    ${[-2,-1,1,2].map(v=>`<line x1="${100+v*50}" y1="190" x2="${100+v*50}" y2="55" stroke="#e2e2e2" stroke-dasharray="2 3"/><text x="${95+v*50}" y="205" font-size="11" fill="#888">${v}</text>`).join('')}
+    <text x="83" y="205" font-size="11" fill="#888">O</text>
+    <!-- left declining line, x from about -2.3 to -1 -->
+    <path d="M -15 86 L 50 150" stroke="#333" stroke-width="1.6" fill="none"/>
+    <!-- V right branch: (-1,1) up to (0,2) -->
+    <path d="M 50 150 L 100 110" stroke="#333" stroke-width="1.6" fill="none"/>
+    <!-- hump curve: (0,0) rising to peak near (1,3) then falling past the x-axis -->
+    <path d="M 100 190 Q 125 70 150 70 Q 175 70 205 235" stroke="#333" stroke-width="1.6" fill="none"/>
+    <!-- open circle at (-1,1) : V's true bottom -->
+    <circle cx="50" cy="150" r="4" fill="#fff" stroke="#333" stroke-width="1.6"/>
+    <!-- filled dot at (-1,2) : actual f(-1) -->
+    <circle cx="50" cy="110" r="4" fill="#333"/>
+    <!-- open circle at (0,2) : end of V's right branch -->
+    <circle cx="100" cy="110" r="4" fill="#fff" stroke="#333" stroke-width="1.6"/>
+    <!-- filled dot at (0,0) : actual f(0), start of hump -->
+    <circle cx="100" cy="190" r="4" fill="#333"/>
+    <!-- open circle at (1,3) : peak of hump -->
+    <circle cx="150" cy="70" r="4" fill="#fff" stroke="#333" stroke-width="1.6"/>
+    <!-- filled dot at (1,1) : actual f(1) -->
+    <circle cx="150" cy="150" r="4" fill="#333"/>
+    <text x="160" y="60" font-size="12" fill="#333" font-style="italic">y=f(x)</text>
+  </svg></div>`;
+}
+
+function hintPanelBody(h){
+  return `
+    <span class="hint-icon">${h.icon || '💡'}</span>
+    <span class="hint-body">
+      <div class="hint-core">${h.core}</div>
+      ${h.formula ? `<div class="hint-formula">$${h.formula}$</div>` : ''}
+      ${h.detail ? `<div class="hint-detail">${h.detail}</div>` : ''}
+    </span>`;
+}
+
+function chipsHTML(p){
+  const opens = state.hintsOpen[p.num] || {};
+  return `<div class="cond-wrap">
+    <div class="cond-label">💡 조건을 클릭하면 힌트가 나와요</div>
+    <div class="chip-row">
+      ${p.conditions.map((c,i)=>`<span class="chip ${opens[i]?'open':''}" data-hint="${i}">${c.label}</span>`).join('')}
+    </div>
+    ${p.conditions.map((c,i)=>`<div class="hint-panel ${opens[i]?'show':''}" data-hintpanel="${i}">${hintPanelBody(c.hint)}</div>`).join('')}
+  </div>`;
+}
+
+function answerAreaHTML(p){
+  const saved = state.answers[p.num] || {};
+  if(p.answerType === 'numeric'){
+    const val = saved.value ?? '';
+    const checked = saved.checked;
+    return `
+      <div class="answer-wrap">
+        <div class="answer-label">나의 답</div>
+        <div class="num-input-row">
+          <input type="text" inputmode="decimal" class="ans-input" id="numInput" placeholder="숫자 입력" value="${val}">
+          <button class="check-btn" id="checkBtn">확인</button>
+        </div>
+        <div class="feedback ${checked===true?'ok':(checked===false?'bad':'')}" id="feedback">
+          ${checked===true? '🎉 정답입니다!' : (checked===false? '아직 정답이 아니에요. 조건 힌트를 다시 확인해보세요.' : '')}
+        </div>
+      </div>`;
+  }
+  if(p.answerType === 'choice_options'){
+    const sel = saved.selected || [];
+    const checked = saved.checked;
+    return `
+      <div class="answer-wrap">
+        <div class="answer-label">보기에서 모두 고르세요 (여러 개 선택 가능)</div>
+        <div class="chip-row" id="optRow">
+          ${p.options.map(o=>{
+            let cls = sel.includes(o) ? 'selected' : '';
+            if(checked!==undefined){
+              const isCorrect = p.answer.includes(o);
+              if(isCorrect) cls += ' correct'; else if(sel.includes(o)) cls += ' wrong';
+            }
+            return `<button type="button" class="opt-btn ${cls}" data-opt="${o}">${o}</button>`;
+          }).join('')}
+        </div>
+        <div style="margin-top:12px;"><button class="check-btn" id="checkBtn">확인</button></div>
+        <div class="feedback ${checked===true?'ok':(checked===false?'bad':'')}" id="feedback">
+          ${checked===true? '🎉 정답입니다!' : (checked===false? '다시 생각해보세요.' : '')}
+        </div>
+      </div>`;
+  }
+  if(p.answerType === 'choice_multi_part'){
+    const selParts = saved.parts || {};
+    const checked = saved.checked || {};
+    return `
+      <div class="answer-wrap">
+        <div class="answer-label">각 문항에 답하세요</div>
+        ${p.parts.map((part,pi)=>`
+          <div class="part-row">
+            <span class="part-tag">${part.label}</span>
+            ${part.options.map(o=>{
+              let cls = selParts[pi]===o ? 'selected' : '';
+              if(checked[pi]!==undefined){
+                if(o===part.answer) cls += ' correct'; else if(selParts[pi]===o) cls += ' wrong';
+              }
+              return `<button type="button" class="opt-btn ${cls}" data-part="${pi}" data-opt="${o}">${o}</button>`;
+            }).join('')}
+          </div>
+        `).join('')}
+        <div style="margin-top:6px;"><button class="check-btn" id="checkBtn">확인</button></div>
+        <div class="feedback" id="feedback">${
+          Object.keys(checked).length===p.parts.length && Object.values(checked).every(Boolean)
+            ? '<span class="ok">🎉 모두 정답입니다!</span>' : ''
+        }</div>
+      </div>`;
+  }
+  if(p.answerType === 'reveal'){
+    const open = saved.revealed;
+    return `
+      <div class="answer-wrap">
+        <div class="answer-label">풀이를 마쳤다면, 정답을 눌러 스스로 확인해보세요</div>
+        <button class="reveal-btn" id="revealBtn">${open?'정답 다시 가리기':'정답 확인하기'}</button>
+        <div class="reveal-box ${open?'show':''}" id="revealBox">${p.revealAnswerText}</div>
+      </div>`;
+  }
+  return '';
+}
+
+function solutionHTML(p){
+  const open = state.solutionOpen[p.num];
+  return `
+    <button class="sol-toggle" id="solToggle">${open?'해설 접기 ▲':'해설 보기 (모범 풀이) ▼'}</button>
+    <div class="solution-box ${open?'show':''}" id="solutionBox">
+      <ol>${p.solutionSteps.map(s=>`<li>${s}</li>`).join('')}</ol>
+    </div>`;
+}
+
+function renderMain(){
+  const p = PROBLEMS[state.current];
+  const done = state.done[p.num];
+  card.innerHTML = `
+    <div class="p-head">
+      <div class="p-num">${p.num}</div>
+      <div class="p-title">${p.title}</div>
+      ${done?'<span class="badge-done">완료</span>':''}
+    </div>
+    <div class="statement">${p.statement}</div>
+    ${graphSVG(p.hasGraph)}
+    ${chipsHTML(p)}
+    <div class="pad-wrap">
+      <div class="pad-label">
+        <span>✏️ 풀이 과정을 여기에 직접 써보세요 (마우스/터치/펜)</span>
+        <span class="pad-tools"><button type="button" id="clearPad">지우기</button></span>
+      </div>
+      <canvas class="pad" id="drawPad" width="1000" height="440"></canvas>
+    </div>
+    ${answerAreaHTML(p)}
+    ${solutionHTML(p)}
+    <div class="nav-row">
+      <button class="nav-btn" id="prevBtn" ${state.current===0?'disabled':''}>← 이전 문제</button>
+      <button class="nav-btn primary" id="nextBtn" ${state.current===PROBLEMS.length-1?'disabled':''}>다음 문제 →</button>
+    </div>
+  `;
+  wireEvents(p);
+  setupPad(p);
+  renderKatex(card);
+}
+
+function wireEvents(p){
+  card.querySelectorAll('[data-hint]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      const idx = chip.dataset.hint;
+      state.hintsOpen[p.num] = state.hintsOpen[p.num] || {};
+      state.hintsOpen[p.num][idx] = !state.hintsOpen[p.num][idx];
+      saveState();
+      chip.classList.toggle('open');
+      card.querySelector(`[data-hintpanel="${idx}"]`).classList.toggle('show');
+    });
+  });
+
+  const solToggle = document.getElementById('solToggle');
+  if(solToggle) solToggle.addEventListener('click', ()=>{
+    state.solutionOpen[p.num] = !state.solutionOpen[p.num];
+    saveState();
+    solToggle.textContent = state.solutionOpen[p.num] ? '해설 접기 ▲' : '해설 보기 (모범 풀이) ▼';
+    document.getElementById('solutionBox').classList.toggle('show');
+  });
+
+  if(p.answerType === 'numeric'){
+    const input = document.getElementById('numInput');
+    const btn = document.getElementById('checkBtn');
+    input.addEventListener('input', ()=>{
+      state.answers[p.num] = state.answers[p.num] || {};
+      state.answers[p.num].value = input.value;
+      saveState();
+    });
+    btn.addEventListener('click', ()=>{
+      const v = parseFloat(input.value);
+      const ok = !isNaN(v) && Math.abs(v - p.answer) < 0.01;
+      state.answers[p.num] = state.answers[p.num] || {};
+      state.answers[p.num].value = input.value;
+      state.answers[p.num].checked = ok;
+      if(ok) state.done[p.num] = true;
+      saveState();
+      renderSidebar(); renderMain();
+    });
+  }
+
+  if(p.answerType === 'choice_options'){
+    const optRow = document.getElementById('optRow');
+    optRow.querySelectorAll('.opt-btn').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        state.answers[p.num] = state.answers[p.num] || {selected:[]};
+        const sel = state.answers[p.num].selected || [];
+        const o = b.dataset.opt;
+        const idx = sel.indexOf(o);
+        if(idx>=0) sel.splice(idx,1); else sel.push(o);
+        state.answers[p.num].selected = sel;
+        state.answers[p.num].checked = undefined;
+        saveState();
+        renderMain();
+      });
+    });
+    document.getElementById('checkBtn').addEventListener('click', ()=>{
+      const sel = (state.answers[p.num] && state.answers[p.num].selected) || [];
+      const correct = p.answer;
+      const ok = sel.length===correct.length && sel.every(s=>correct.includes(s));
+      state.answers[p.num].checked = ok;
+      if(ok) state.done[p.num] = true;
+      saveState();
+      renderSidebar(); renderMain();
+    });
+  }
+
+  if(p.answerType === 'choice_multi_part'){
+    card.querySelectorAll('[data-part]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const pi = b.dataset.part;
+        state.answers[p.num] = state.answers[p.num] || {parts:{}};
+        state.answers[p.num].parts = state.answers[p.num].parts || {};
+        state.answers[p.num].parts[pi] = b.dataset.opt;
+        state.answers[p.num].checked = {};
+        saveState();
+        renderMain();
+      });
+    });
+    document.getElementById('checkBtn').addEventListener('click', ()=>{
+      const parts = (state.answers[p.num] && state.answers[p.num].parts) || {};
+      const checked = {};
+      let allOk = true;
+      p.parts.forEach((part,pi)=>{
+        const ok = parts[pi] === part.answer;
+        checked[pi] = ok;
+        if(!ok) allOk = false;
+      });
+      state.answers[p.num].checked = checked;
+      if(allOk) state.done[p.num] = true;
+      saveState();
+      renderSidebar(); renderMain();
+    });
+  }
+
+  if(p.answerType === 'reveal'){
+    document.getElementById('revealBtn').addEventListener('click', ()=>{
+      state.answers[p.num] = state.answers[p.num] || {};
+      state.answers[p.num].revealed = !state.answers[p.num].revealed;
+      if(state.answers[p.num].revealed) state.done[p.num] = true;
+      saveState();
+      renderSidebar(); renderMain();
+    });
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', ()=>{
+    if(state.current>0){ state.current--; saveState(); renderAll(); }
+  });
+  document.getElementById('nextBtn').addEventListener('click', ()=>{
+    if(state.current<PROBLEMS.length-1){ state.current++; saveState(); renderAll(); }
+  });
+}
+
+// ---------- Drawing pad: pointer-events based, touch-safe ----------
+function setupPad(p){
+  const canvas = document.getElementById('drawPad');
+  const ctx = canvas.getContext('2d');
+  let drawing = false;
+  let last = null;
+
+  function resizeCanvasToDisplaySize(){
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const needW = Math.round(rect.width * ratio);
+    const needH = Math.round(rect.height * ratio);
+    if(canvas.width !== needW || canvas.height !== needH){
+      // preserve existing drawing across resize
+      const prev = canvas.toDataURL();
+      canvas.width = needW;
+      canvas.height = needH;
+      ctx.scale(ratio, ratio);
+      const img = new Image();
+      img.onload = ()=> ctx.drawImage(img, 0, 0, rect.width, rect.height);
+      img.src = prev;
+    }
+  }
+  resizeCanvasToDisplaySize();
+  const onWinResize = ()=> resizeCanvasToDisplaySize();
+  window.addEventListener('resize', onWinResize);
+
+  // restore saved drawing
+  const savedDrawing = state.drawings[p.num];
+  if(savedDrawing){
+    const img = new Image();
+    img.onload = ()=>{
+      const rect = canvas.getBoundingClientRect();
+      ctx.drawImage(img, 0, 0, rect.width, rect.height);
+    };
+    img.src = savedDrawing;
+  }
+
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = '#20242b';
+
+  function getPos(e){
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function start(e){
+    e.preventDefault();
+    drawing = true;
+    last = getPos(e);
+    canvas.setPointerCapture && e.pointerId!==undefined && canvas.setPointerCapture(e.pointerId);
+  }
+  function move(e){
+    if(!drawing) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    last = pos;
+  }
+  function end(e){
+    if(!drawing) return;
+    drawing = false;
+    try{ state.drawings[p.num] = canvas.toDataURL(); saveState(); }catch(err){}
+  }
+
+  // Pointer Events unify mouse / touch / pen, and with touch-action:none on the
+  // canvas (see CSS) the browser never turns the touch into a scroll, a
+  // pinch-zoom, or a text/box selection drag.
+  canvas.addEventListener('pointerdown', start, {passive:false});
+  canvas.addEventListener('pointermove', move, {passive:false});
+  window.addEventListener('pointerup', end, {passive:false});
+  window.addEventListener('pointercancel', end, {passive:false});
+
+  // belt-and-suspenders: explicitly block any native gesture / selection / context menu
+  canvas.addEventListener('touchstart', e=>e.preventDefault(), {passive:false});
+  canvas.addEventListener('touchmove', e=>e.preventDefault(), {passive:false});
+  canvas.addEventListener('contextmenu', e=>e.preventDefault());
+  canvas.addEventListener('selectstart', e=>e.preventDefault());
+  canvas.addEventListener('dragstart', e=>e.preventDefault());
+
+  document.getElementById('clearPad').addEventListener('click', ()=>{
+    const rect = canvas.getBoundingClientRect();
+    ctx.clearRect(0,0,rect.width,rect.height);
+    delete state.drawings[p.num];
+    saveState();
+  });
+}
+
+function renderAll(){
+  renderSidebar();
+  renderMain();
+}
+
+const resetBtn = document.getElementById('resetBtn');
+let resetArmed = false;
+let resetTimer = null;
+resetBtn.addEventListener('click', ()=>{
+  if(!resetArmed){
+    resetArmed = true;
+    resetBtn.textContent = '정말요? 한 번 더 누르면 초기화';
+    resetBtn.style.background = 'var(--bad-soft)';
+    resetBtn.style.borderColor = 'var(--bad)';
+    resetBtn.style.color = 'var(--bad)';
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(()=>{
+      resetArmed = false;
+      resetBtn.textContent = '전체 초기화';
+      resetBtn.style.background = '';
+      resetBtn.style.borderColor = '';
+      resetBtn.style.color = '';
+    }, 4000);
+    return;
+  }
+  clearTimeout(resetTimer);
+  resetArmed = false;
+  resetBtn.textContent = '전체 초기화';
+  resetBtn.style.background = '';
+  resetBtn.style.borderColor = '';
+  resetBtn.style.color = '';
+  state = { current:0, answers:{}, done:{}, hintsOpen:{}, solutionOpen:{}, drawings:{} };
+  saveState();
+  renderAll();
+});
+
+renderAll();
+</script>
+</body>
+</html>
