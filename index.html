@@ -130,13 +130,14 @@ body{
 
 /* ---------- Drawing pad ---------- */
 .pad-wrap{ margin:16px 0 18px; }
-.pad-label{ font-size:12px; color:var(--muted); margin-bottom:7px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+.pad-label{ font-size:12px; color:var(--muted); margin-bottom:7px; font-weight:600; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; }
 .pad-tools{ display:flex; gap:6px; }
 .pad-tools button{
   font-size:11.5px; padding:4px 9px; border-radius:7px; border:1px solid var(--line);
   background:#fff; color:var(--muted); cursor:pointer;
 }
 .pad-tools button.active{ background:var(--ink); color:#fff; border-color:var(--ink); }
+.pad-tools button.tool-eraser.active{ background:#a15c1f; border-color:#a15c1f; }
 canvas.pad{
   width:100%; max-width:100%; height:220px; display:block;
   background:#fff; border:1.5px solid #d8d4c8; border-radius:10px;
@@ -148,6 +149,18 @@ canvas.pad{
   -webkit-touch-callout:none;
   -webkit-user-select:none;
   user-select:none;
+}
+
+/* ---------- Write-on-the-problem overlay ---------- */
+.anno-toolbar{ margin:2px 0 6px; }
+.anno-toolbar .pad-label{ margin-bottom:0; }
+.problem-annot-wrap{ position:relative; }
+.problem-annot-wrap .statement{ position:relative; z-index:0; }
+canvas.problem-pad{
+  position:absolute; inset:0; width:100%; height:100%; display:block;
+  cursor:crosshair; touch-action:none;
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+  z-index:1;
 }
 
 /* ---------- Answer area ---------- */
@@ -875,7 +888,8 @@ state.answers = state.answers ?? {};      // per problem num -> answer data
 state.done = state.done ?? {};            // per problem num -> bool
 state.hintsOpen = state.hintsOpen ?? {};  // per problem num -> {condIdx: bool}
 state.solutionOpen = state.solutionOpen ?? {};
-state.drawings = state.drawings ?? {};    // per problem num -> dataURL
+state.drawings = state.drawings ?? {};    // per problem num -> dataURL (scratch pad)
+state.problemDrawings = state.problemDrawings ?? {}; // per problem num -> dataURL (writing on top of the problem itself)
 
 const sidebar = document.getElementById('sidebar');
 const card = document.getElementById('card');
@@ -1061,6 +1075,14 @@ function solutionHTML(p){
     </div>`;
 }
 
+function toolbarHTML(prefix){
+  return `<span class="pad-tools">
+    <button type="button" class="tool-pen active" data-tool="${prefix}-pen">펜</button>
+    <button type="button" class="tool-eraser" data-tool="${prefix}-eraser">🧹 지우개</button>
+    <button type="button" data-clear="${prefix}">전체 지우기</button>
+  </span>`;
+}
+
 function renderMain(){
   const p = PROBLEMS[state.current];
   const done = state.done[p.num];
@@ -1070,13 +1092,22 @@ function renderMain(){
       <div class="p-title">${p.title}</div>
       ${done?'<span class="badge-done">완료</span>':''}
     </div>
-    <div class="statement">${p.statement}</div>
-    ${graphSVG(p.hasGraph)}
+    <div class="anno-toolbar">
+      <div class="pad-label">
+        <span>✏️ 문제 위에 직접 필기 가능 (마우스/터치/펜)</span>
+        ${toolbarHTML('anno')}
+      </div>
+    </div>
+    <div class="problem-annot-wrap" id="annoWrap">
+      <div class="statement">${p.statement}</div>
+      ${graphSVG(p.hasGraph)}
+      <canvas class="problem-pad" id="annoPad"></canvas>
+    </div>
     ${chipsHTML(p)}
     <div class="pad-wrap">
       <div class="pad-label">
-        <span>✏️ 풀이 과정을 여기에 직접 써보세요 (마우스/터치/펜)</span>
-        <span class="pad-tools"><button type="button" id="clearPad">지우기</button></span>
+        <span>📝 풀이 과정을 여기에 써보세요</span>
+        ${toolbarHTML('scratch')}
       </div>
       <canvas class="pad" id="drawPad" width="1000" height="440"></canvas>
     </div>
@@ -1204,20 +1235,22 @@ function wireEvents(p){
   });
 }
 
-// ---------- Drawing pad: pointer-events based, touch-safe ----------
-function setupPad(p){
-  const canvas = document.getElementById('drawPad');
+// ---------- Drawing surface: pointer-events based, touch-safe, pen+eraser ----------
+// Reused for both the transparent overlay that sits on top of the problem
+// statement, and the opaque scratch pad below — same touch/selection fixes,
+// same pen/eraser/clear controls, different storage bucket per surface.
+function initDrawingSurface(canvas, toolbarPrefix, opts){
   const ctx = canvas.getContext('2d');
   let drawing = false;
   let last = null;
+  let mode = 'pen'; // 'pen' | 'eraser'
 
   function resizeCanvasToDisplaySize(){
     const rect = canvas.getBoundingClientRect();
     const ratio = window.devicePixelRatio || 1;
     const needW = Math.round(rect.width * ratio);
     const needH = Math.round(rect.height * ratio);
-    if(canvas.width !== needW || canvas.height !== needH){
-      // preserve existing drawing across resize
+    if(needW>0 && needH>0 && (canvas.width !== needW || canvas.height !== needH)){
       const prev = canvas.toDataURL();
       canvas.width = needW;
       canvas.height = needH;
@@ -1228,11 +1261,9 @@ function setupPad(p){
     }
   }
   resizeCanvasToDisplaySize();
-  const onWinResize = ()=> resizeCanvasToDisplaySize();
-  window.addEventListener('resize', onWinResize);
+  window.addEventListener('resize', resizeCanvasToDisplaySize);
 
-  // restore saved drawing
-  const savedDrawing = state.drawings[p.num];
+  const savedDrawing = opts.getSaved();
   if(savedDrawing){
     const img = new Image();
     img.onload = ()=>{
@@ -1244,18 +1275,31 @@ function setupPad(p){
 
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = '#20242b';
+
+  function applyToolStyle(){
+    if(mode === 'eraser'){
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineWidth = 22; // wide, local eraser
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#20242b';
+    }
+  }
+  applyToolStyle();
 
   function getPos(e){
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
-
   function start(e){
     e.preventDefault();
     drawing = true;
     last = getPos(e);
+    // a single tap/click with the eraser also erases a dot, not just drags
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, ctx.lineWidth/2, 0, Math.PI*2);
+    if(mode==='eraser'){ ctx.fill(); } 
     canvas.setPointerCapture && e.pointerId!==undefined && canvas.setPointerCapture(e.pointerId);
   }
   function move(e){
@@ -1268,32 +1312,55 @@ function setupPad(p){
     ctx.stroke();
     last = pos;
   }
-  function end(e){
+  function end(){
     if(!drawing) return;
     drawing = false;
-    try{ state.drawings[p.num] = canvas.toDataURL(); saveState(); }catch(err){}
+    try{ opts.onSave(canvas.toDataURL()); }catch(err){}
   }
 
-  // Pointer Events unify mouse / touch / pen, and with touch-action:none on the
-  // canvas (see CSS) the browser never turns the touch into a scroll, a
-  // pinch-zoom, or a text/box selection drag.
   canvas.addEventListener('pointerdown', start, {passive:false});
   canvas.addEventListener('pointermove', move, {passive:false});
   window.addEventListener('pointerup', end, {passive:false});
   window.addEventListener('pointercancel', end, {passive:false});
 
-  // belt-and-suspenders: explicitly block any native gesture / selection / context menu
   canvas.addEventListener('touchstart', e=>e.preventDefault(), {passive:false});
   canvas.addEventListener('touchmove', e=>e.preventDefault(), {passive:false});
   canvas.addEventListener('contextmenu', e=>e.preventDefault());
   canvas.addEventListener('selectstart', e=>e.preventDefault());
   canvas.addEventListener('dragstart', e=>e.preventDefault());
 
-  document.getElementById('clearPad').addEventListener('click', ()=>{
+  // toolbar: pen / eraser / clear-all — scoped to this surface via data-tool="prefix-..."
+  const penBtn = card.querySelector(`[data-tool="${toolbarPrefix}-pen"]`);
+  const eraserBtn = card.querySelector(`[data-tool="${toolbarPrefix}-eraser"]`);
+  const clearBtn = card.querySelector(`[data-clear="${toolbarPrefix}"]`);
+  if(penBtn) penBtn.addEventListener('click', ()=>{
+    mode = 'pen'; applyToolStyle();
+    penBtn.classList.add('active'); if(eraserBtn) eraserBtn.classList.remove('active');
+  });
+  if(eraserBtn) eraserBtn.addEventListener('click', ()=>{
+    mode = 'eraser'; applyToolStyle();
+    eraserBtn.classList.add('active'); if(penBtn) penBtn.classList.remove('active');
+  });
+  if(clearBtn) clearBtn.addEventListener('click', ()=>{
     const rect = canvas.getBoundingClientRect();
     ctx.clearRect(0,0,rect.width,rect.height);
-    delete state.drawings[p.num];
-    saveState();
+    opts.onClear();
+  });
+}
+
+function setupPad(p){
+  const annoCanvas = document.getElementById('annoPad');
+  initDrawingSurface(annoCanvas, 'anno', {
+    getSaved: ()=> state.problemDrawings[p.num],
+    onSave: (dataUrl)=>{ state.problemDrawings[p.num] = dataUrl; saveState(); },
+    onClear: ()=>{ delete state.problemDrawings[p.num]; saveState(); }
+  });
+
+  const scratchCanvas = document.getElementById('drawPad');
+  initDrawingSurface(scratchCanvas, 'scratch', {
+    getSaved: ()=> state.drawings[p.num],
+    onSave: (dataUrl)=>{ state.drawings[p.num] = dataUrl; saveState(); },
+    onClear: ()=>{ delete state.drawings[p.num]; saveState(); }
   });
 }
 
@@ -1328,7 +1395,7 @@ resetBtn.addEventListener('click', ()=>{
   resetBtn.style.background = '';
   resetBtn.style.borderColor = '';
   resetBtn.style.color = '';
-  state = { current:0, answers:{}, done:{}, hintsOpen:{}, solutionOpen:{}, drawings:{} };
+  state = { current:0, answers:{}, done:{}, hintsOpen:{}, solutionOpen:{}, drawings:{}, problemDrawings:{} };
   saveState();
   renderAll();
 });
